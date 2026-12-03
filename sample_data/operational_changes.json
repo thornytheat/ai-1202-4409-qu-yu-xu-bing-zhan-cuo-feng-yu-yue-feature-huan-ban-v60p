@@ -1,0 +1,248 @@
+{
+  "catalog": {
+    "draft": "late-feed",
+    "expected_generation": 1,
+    "changes": [
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "supply-new",
+        "title": "蓄冰放冷备用站",
+        "detail": "备用站把瓦制测点接入同一预约名册。",
+        "source": "登记点5",
+        "district": "南区",
+        "category": "合同温层乙",
+        "partner": "compatible-primer",
+        "tags": [
+          "蓄冰放冷",
+          "区域供冷"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000048,
+        "closes": 2051193840,
+        "capacity": 8,
+        "demand_kw": 60.0,
+        "fallback": 65,
+        "quality": 0.95,
+        "flags": []
+      },
+      {
+        "identifier": "supply-training",
+        "operation": "withdraw",
+        "sequence": 2
+      },
+      {
+        "operation": "upsert",
+        "sequence": 0,
+        "identifier": "supply-west",
+        "title": "蓄冰放冷办公站",
+        "detail": "办公站高峰期对短时预约优先降载。",
+        "source": "登记点3",
+        "district": "北区",
+        "category": "合同温层甲",
+        "partner": "specialty-layer",
+        "tags": [
+          "蓄冰放冷",
+          "区域供冷"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000024,
+        "closes": 2051193720,
+        "capacity": 5,
+        "demand_kw": 60.0,
+        "fallback": 65,
+        "quality": 0.76,
+        "flags": [
+          "peak"
+        ]
+      },
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "supply-west",
+        "title": "蓄冰放冷办公站",
+        "detail": "办公站高峰期对短时预约优先降载。",
+        "source": "登记点3",
+        "district": "北区",
+        "category": "合同温层甲",
+        "partner": "specialty-layer",
+        "tags": [
+          "蓄冰放冷",
+          "区域供冷"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000024,
+        "closes": 2051193720,
+        "capacity": 8,
+        "demand_kw": 60.0,
+        "fallback": 65,
+        "quality": 0.76,
+        "flags": [
+          "peak"
+        ]
+      },
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "supply-west",
+        "title": "蓄冰放冷办公站",
+        "detail": "办公站高峰期对短时预约优先降载。",
+        "source": "登记点3",
+        "district": "北区",
+        "category": "合同温层甲",
+        "partner": "specialty-layer",
+        "tags": [
+          "蓄冰放冷",
+          "区域供冷"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000024,
+        "closes": 2051193720,
+        "capacity": 9,
+        "demand_kw": 60.0,
+        "fallback": 65,
+        "quality": 0.76,
+        "flags": [
+          "peak"
+        ]
+      },
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "supply-empty",
+        "title": "蓄冰放冷夜谷站",
+        "detail": "夜谷站处于低价窗口，需要确认当前千瓦余量。",
+        "source": "登记点2",
+        "district": "中区",
+        "category": "合同温层乙",
+        "partner": "compatible-primer",
+        "tags": [
+          "蓄冰放冷",
+          "区域供冷"
+        ],
+        "audience": [
+          "public"
+        ],
+        "opens": 1780000012,
+        "closes": 1780000000,
+        "capacity": 7,
+        "demand_kw": 60.0,
+        "fallback": 65,
+        "quality": 0.83,
+        "flags": []
+      }
+    ]
+  },
+  "publication": {
+    "draft": "late-feed",
+    "effective_at": 1780000600
+  },
+  "lexicon": {
+    "expected_generation": 1,
+    "effective_at": 1780000600,
+    "entries": [
+      {
+        "source": "移峰出冷",
+        "target": "",
+        "priority": 40
+      },
+      {
+        "source": "移峰出冷",
+        "target": "蓄冰放冷",
+        "priority": 23
+      },
+      {
+        "source": "区域供冷",
+        "target": "蓄冰放冷",
+        "priority": 12
+      }
+    ]
+  },
+  "policy": {
+    "expected_generation": 1,
+    "effective_at": 1780000600,
+    "rules": [
+      {
+        "kind": "suspend",
+        "selector": "identifier",
+        "subject": "supply-north",
+        "opens": 1780000600,
+        "closes": 2051193600,
+        "reason": "dispatch_suspended"
+      }
+    ]
+  },
+  "observations": {
+    "expected_generation": 1,
+    "effective_at": 1780000600,
+    "rows": [
+      {
+        "identifier": "supply-new",
+        "field": "surplus_kw",
+        "sampled": 1780000590,
+        "received": 1780000615,
+        "schema": 2,
+        "unit": "kW",
+        "value": 72,
+        "origin": "registered"
+      },
+      {
+        "identifier": "supply-central",
+        "field": "surplus_kw",
+        "sampled": 1780000598,
+        "received": 1780000623,
+        "schema": 4,
+        "unit": "W",
+        "value": 0,
+        "origin": "registered"
+      },
+      {
+        "identifier": "supply-west",
+        "field": "surplus_kw",
+        "sampled": 1780000900,
+        "received": 1780000925,
+        "schema": 2,
+        "unit": "kW",
+        "value": 0,
+        "origin": "registered"
+      },
+      {
+        "identifier": "supply-west",
+        "field": "surplus_kw",
+        "sampled": 1780000612,
+        "received": 1780000608,
+        "schema": 2,
+        "unit": "kW",
+        "value": 20,
+        "origin": "registered"
+      },
+      {
+        "identifier": "supply-west",
+        "field": "unmapped_metric",
+        "sampled": 1780000240,
+        "received": 1780000265,
+        "schema": 2,
+        "unit": "kW",
+        "value": 1,
+        "origin": "registered"
+      }
+    ]
+  },
+  "query": {
+    "request_id": "after-feed",
+    "subject": "sample-reader",
+    "text": "移峰出冷",
+    "at": 1780000680,
+    "amount": 1,
+    "demand_kw": 60.0,
+    "limit": 4
+  }
+}
