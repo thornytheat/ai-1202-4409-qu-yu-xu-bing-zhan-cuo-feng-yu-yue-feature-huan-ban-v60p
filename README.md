@@ -22,10 +22,14 @@ pytest -q
 python3 -m icebank seed
 python3 -m icebank supply '移峰出冷' --request-id local-example
 python3 -m icebank versions
+python3 -m icebank experiment-report
+python3 -m icebank load experiment configs/experiment-rollback.example.json
+python3 -m icebank confirm confirm-request.json
+python3 -m icebank fulfillment fulfillment-event.json
 python3 -m icebank serve --seed
 ```
 
-`--input` 可以读取由 `working_register.json` 的 `query` 对象另存的请求。`load` 接收登记、签发、恢复、词典、限制和观测 JSON。
+`--input` 可以读取由 `working_register.json` 的 `query` 对象另存的请求。`load` 接收登记、签发、恢复、词典、限制、观测和试验配置 JSON。请求可带 `experiment` 字段强制 `valley_first`（临近谷电排序）或 `margin_first`（裕量优先排序）；省略时按请求编号确定性分桶。回执 `details.routing` 给出实际采用的方案，`POST /api/supply/confirm` 判定回退期间在途预约加报负荷后旧建议是否仍可确认并把依据留在回执，`POST /api/supply/fulfillment` 接入晚到履约并按原回执方案归属，`GET /api/supply/experiment/report` 汇总去重展示与履约归属。
 
 ## Compose
 

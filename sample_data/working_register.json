@@ -177,6 +177,30 @@
       }
     ]
   },
+  "experiment": {
+    "expected_generation": 0,
+    "effective_at": 1780000000,
+    "name": "shift_order",
+    "status": "active",
+    "assignment": "hash",
+    "variants": [
+      {
+        "name": "valley_first",
+        "order": "valley_first",
+        "label": "临近谷电班次排序",
+        "weight": 50,
+        "active": true
+      },
+      {
+        "name": "margin_first",
+        "order": "margin_first",
+        "label": "富余裕量优先排序",
+        "weight": 50,
+        "active": true
+      }
+    ],
+    "fallback_order": "valley_first"
+  },
   "query": {
     "request_id": "first-look",
     "subject": "sample-reader",

@@ -1,0 +1,7 @@
+{
+  "expected_generation": 1,
+  "effective_at": 1780000700,
+  "name": "shift_order",
+  "status": "rolled_back",
+  "note": "试验回退：新预约恢复生产基线排序；在途回执的方案归属不变。expected_generation 取 GET /api/admin/editions 中 experiments.head.generation。"
+}

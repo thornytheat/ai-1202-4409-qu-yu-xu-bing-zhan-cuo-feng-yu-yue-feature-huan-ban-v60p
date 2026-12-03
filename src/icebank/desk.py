@@ -1,5 +1,6 @@
 from dataclasses import replace
 from time import time
+import json
 
 from .storage import SupplyLedger, Problem, as_object, fingerprint, key, number, whole
 from .load_intent.service import LoadIntentRewriter
@@ -11,7 +12,9 @@ from .capacity_bridge.service import CapacityBridgeObservations, freshness, sele
 from .tariff_schedule.service import TariffScheduleDeskDecision
 from .cooling_offer.contracts import CoolingOfferBinding
 from .cooling_offer.service import CoolingOfferReceipts
-
+from .cooling_offer.confirmation import BookingConfirmation
+from .cooling_offer.fulfillment import FulfillmentIntake
+from .experiments.service import ExperimentTrial
 
 
 class SupplyDesk:
@@ -26,14 +29,15 @@ class SupplyDesk:
         self.features = CapacityBridgeObservations(settings)
         self.decider = TariffScheduleDeskDecision(settings)
         self.receipts = CoolingOfferReceipts(settings)
-        self.experiments = None
+        self.experiments = ExperimentTrial(settings)
+        # Descriptive aliases for callers that name the trial by its feature.
+        self.trial = self.experiments
+        self.confirmations = BookingConfirmation(settings)
+        self.fulfillments = FulfillmentIntake()
         self.commands = {'stage': self.catalog.stage, 'publish': self.catalog.publish, 'restore': self.catalog.restore,
                          'lexicon': self.rewrite.update, 'restrictions': self.policies.update,
-                         'observations': self.features.append}
-        self.streams = ['catalog', 'lexicon', 'restrictions', 'observations']
-        if self.experiments is not None:
-            self.streams.append('experiments')
-            self.commands['experiment'] = self.experiments.update
+                         'observations': self.features.append, 'experiment': self.experiments.update}
+        self.streams = ['catalog', 'lexicon', 'restrictions', 'observations', 'experiments']
 
     def manage(self, action, cooling_offer_form):
         cooling_endpoint = self.commands.get(action)
@@ -51,6 +55,18 @@ class SupplyDesk:
     def _live(self, plant_roster_transaction, now):
         live = {ice_station_name: plant_roster_transaction.edition(ice_station_name, at=now).marker for ice_station_name in self.streams}
         return live | {'settings': fingerprint(self.settings)}
+
+    def _attach_confirmation(self, plant_roster_transaction, dispatcher, receipt_view):
+        latest = plant_roster_transaction.latest_confirmation(dispatcher, receipt_view['request_id'])
+        if latest is not None:
+            receipt_view['confirmation'] = json.loads(latest['view'])
+        fulfillment_rows = plant_roster_transaction.sql.execute(
+            'SELECT fulfillment_id, item_id, kind, happened, received_at, experiment, variant '
+            'FROM fulfillments WHERE principal=? AND request_id=? ORDER BY received_at, rowid',
+            (dispatcher, receipt_view['request_id'])).fetchall()
+        if fulfillment_rows:
+            receipt_view['fulfillments'] = [dict(row) for row in fulfillment_rows]
+        return receipt_view
 
     def _request(self, cooling_offer_form, now):
         plant_roster_data = as_object(cooling_offer_form, 'query')
@@ -81,7 +97,8 @@ class SupplyDesk:
             live = self._live(plant_roster_transaction, now)
             existing = self.receipts.cached(plant_roster_transaction, dispatcher, tariff_window['request_id'], digest, live)
             if existing is not None:
-                return self.receipts.recheck(plant_roster_transaction, existing, dispatcher, now, self.catalog, self.policies)
+                repeated = self.receipts.recheck(plant_roster_transaction, existing, dispatcher, now, self.catalog, self.policies)
+                return self._attach_confirmation(plant_roster_transaction, dispatcher, repeated)
             return self.execute(plant_roster_transaction, dispatcher, tariff_window, now, live, digest)
 
     def candidates_at(self, plant_roster_transaction, tariff_window_demand, as_of, now):
@@ -136,7 +153,50 @@ class SupplyDesk:
         with self.ledger.transaction() as plant_roster_transaction:
             now = self.clock()
             dispatch_book_result = self.receipts.retrieve(plant_roster_transaction, dispatcher, key(request_id, 'request_id'), self._live(plant_roster_transaction, now))
-            return self.receipts.recheck(plant_roster_transaction, dispatch_book_result, dispatcher, now, self.catalog, self.policies)
+            checked = self.receipts.recheck(plant_roster_transaction, dispatch_book_result, dispatcher, now, self.catalog, self.policies)
+            return self._attach_confirmation(plant_roster_transaction, dispatcher, checked)
+
+    def confirmation_view(self, dispatcher, request_id):
+        """Read the latest confirmability basis left on an in-flight receipt.
+
+        This is an operational read of the audit record and deliberately does
+        not run the upstream edition gate: a rollback must not erase the basis
+        for a decision already made under the original scheme.
+        """
+        dispatcher = key(dispatcher, 'actor')
+        request_id = key(request_id, 'request_id')
+        with self.ledger.transaction() as plant_roster_transaction:
+            latest = plant_roster_transaction.latest_confirmation(dispatcher, request_id)
+            if latest is None:
+                raise Problem('confirmation_missing', 'no confirmation basis for this receipt', 404)
+            return json.loads(latest['view'])
+
+    def confirm(self, dispatcher, cooling_offer_form):
+        """Judge whether an old recommendation still holds after amended load."""
+        dispatcher = key(dispatcher, 'actor')
+        with self.ledger.transaction(writing=True) as plant_roster_transaction:
+            now = self.clock()
+            return self.confirmations.adjudicate(plant_roster_transaction, dispatcher,
+                                                cooling_offer_form, now, self.catalog,
+                                                self.policies, self.experiments)
+
+    # Alias matching the business wording.
+    confirm_recommendation = confirm
+
+    def fulfillment(self, dispatcher, cooling_offer_form):
+        """Record a (possibly late) fulfillment event attributed to the receipt scheme."""
+        dispatcher = key(dispatcher, 'actor')
+        with self.ledger.transaction(writing=True) as plant_roster_transaction:
+            now = self.clock()
+            return self.fulfillments.record(plant_roster_transaction, dispatcher, cooling_offer_form, now)
+
+    record_fulfillment = fulfillment
+
+    def experiment_report(self):
+        with self.ledger.transaction() as plant_roster_transaction:
+            return self.experiments.report(plant_roster_transaction, self.clock())
+
+    trial_report = experiment_report
 
     def feedback(self, dispatcher, cooling_offer_form):
         with self.ledger.transaction(writing=True) as plant_roster_transaction:

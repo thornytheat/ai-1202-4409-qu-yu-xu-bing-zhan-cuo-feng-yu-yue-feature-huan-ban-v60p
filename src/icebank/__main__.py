@@ -37,8 +37,15 @@ def parser():
     feedback = commands.add_parser('feedback', help='record an action about a presented result')
     feedback.add_argument('input', type=Path)
     feedback.add_argument('--actor', default='reader')
+    confirm = commands.add_parser('confirm', help='judge whether an in-flight receipt still holds for amended load')
+    confirm.add_argument('input', type=Path)
+    confirm.add_argument('--actor', default='reader')
+    fulfillment = commands.add_parser('fulfillment', help='record a fulfillment event attributed to the receipt scheme')
+    fulfillment.add_argument('input', type=Path)
+    fulfillment.add_argument('--actor', default='reader')
+    commands.add_parser('experiment-report', help='show shift-order trial display and fulfillment attribution counts')
     upload = commands.add_parser('load', help='apply a versioned operational document')
-    upload.add_argument('operation', choices=('stage', 'publish', 'restore', 'lexicon', 'restrictions', 'observations'))
+    upload.add_argument('operation', choices=('stage', 'publish', 'restore', 'lexicon', 'restrictions', 'observations', 'experiment'))
     upload.add_argument('input', type=Path)
     return root
 
@@ -79,6 +86,13 @@ def command(args):
         return
     if args.command == 'receipt':
         return engine.receipt(args.actor,args.request_id)
+    if args.command == 'experiment-report':
+        return engine.experiment_report()
+    if args.command in ('confirm', 'fulfillment'):
+        event_payload = document(args.input)
+        if args.command == 'confirm':
+            return engine.confirm(args.actor, event_payload)
+        return engine.fulfillment(args.actor, event_payload)
     payload = document(args.input) if args.input else {'request_id':args.request_id,'text':args.text}
     if args.command == 'load':
         return engine.manage(args.operation,payload)

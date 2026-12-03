@@ -85,6 +85,28 @@ CREATE TABLE IF NOT EXISTS actions (
     PRIMARY KEY(principal, action_id)
 );
 CREATE INDEX IF NOT EXISTS actions_item ON actions(item_id, kind, happened);
+CREATE TABLE IF NOT EXISTS experiment_displays (
+    experiment TEXT NOT NULL, principal TEXT NOT NULL, request_id TEXT NOT NULL,
+    variant TEXT NOT NULL, ordering TEXT NOT NULL, occurred INTEGER NOT NULL,
+    routing TEXT NOT NULL,
+    PRIMARY KEY(experiment, principal, request_id)
+);
+CREATE INDEX IF NOT EXISTS displays_variant ON experiment_displays(experiment, variant);
+CREATE TABLE IF NOT EXISTS fulfillments (
+    principal TEXT NOT NULL, fulfillment_id TEXT NOT NULL, request_id TEXT NOT NULL,
+    item_id TEXT NOT NULL, kind TEXT NOT NULL, happened INTEGER NOT NULL,
+    received_at INTEGER NOT NULL, experiment TEXT, variant TEXT, extra TEXT NOT NULL,
+    PRIMARY KEY(principal, fulfillment_id)
+);
+CREATE INDEX IF NOT EXISTS fulfillments_request ON fulfillments(principal, request_id);
+CREATE INDEX IF NOT EXISTS fulfillments_variant ON fulfillments(experiment, variant);
+CREATE TABLE IF NOT EXISTS confirmations (
+    principal TEXT NOT NULL, confirmation_id TEXT NOT NULL, request_id TEXT NOT NULL,
+    signature TEXT NOT NULL, decision TEXT NOT NULL, confirmable INTEGER NOT NULL,
+    happened INTEGER NOT NULL, view TEXT NOT NULL,
+    PRIMARY KEY(principal, confirmation_id)
+);
+CREATE INDEX IF NOT EXISTS confirmations_request ON confirmations(principal, request_id, happened);
 '''
 
 
@@ -193,3 +215,50 @@ class SupplyJournal:
     def save_action(self, dispatcher_principal, action_id, request_id, item_id, kind, happened, extra):
         self.sql.execute('INSERT INTO actions VALUES (?,?,?,?,?,?,?)',
                          (dispatcher_principal, action_id, request_id, item_id, kind, happened, encoded(extra)))
+
+    def record_display(self, experiment, dispatcher_principal, request_id, variant, ordering, occurred, routing):
+        # The primary key makes concurrent/retried exposure of the same request count once.
+        cursor = self.sql.execute('INSERT OR IGNORE INTO experiment_displays VALUES (?,?,?,?,?,?,?)',
+                                  (experiment, dispatcher_principal, request_id, variant, ordering, occurred, routing))
+        return cursor.rowcount == 1
+
+    def display_records(self, experiment=None):
+        if experiment is None:
+            rows = self.sql.execute('SELECT * FROM experiment_displays ORDER BY occurred, rowid').fetchall()
+        else:
+            rows = self.sql.execute('SELECT * FROM experiment_displays WHERE experiment=? ORDER BY occurred, rowid',
+                                    (experiment,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_fulfillment(self, dispatcher_principal, fulfillment_id, request_id, item_id, kind,
+                         happened, received_at, experiment, variant, extra):
+        self.sql.execute('INSERT INTO fulfillments VALUES (?,?,?,?,?,?,?,?,?,?)',
+                         (dispatcher_principal, fulfillment_id, request_id, item_id, kind, happened,
+                          received_at, experiment, variant, encoded(extra)))
+
+    def fulfillment(self, dispatcher_principal, fulfillment_id):
+        row = self.sql.execute('SELECT * FROM fulfillments WHERE principal=? AND fulfillment_id=?',
+                               (dispatcher_principal, fulfillment_id)).fetchone()
+        return dict(row) if row else None
+
+    def fulfillment_records(self):
+        return [dict(row) for row in self.sql.execute(
+            'SELECT * FROM fulfillments ORDER BY received_at, rowid').fetchall()]
+
+    def save_confirmation(self, dispatcher_principal, confirmation_id, request_id, signature,
+                          decision, confirmable, happened, view):
+        self.sql.execute('INSERT INTO confirmations VALUES (?,?,?,?,?,?,?,?)',
+                         (dispatcher_principal, confirmation_id, request_id, signature, decision,
+                          1 if confirmable else 0, happened, encoded(view)))
+
+    def confirmation(self, dispatcher_principal, confirmation_id):
+        row = self.sql.execute('SELECT * FROM confirmations WHERE principal=? AND confirmation_id=?',
+                               (dispatcher_principal, confirmation_id)).fetchone()
+        return dict(row) if row else None
+
+    def latest_confirmation(self, dispatcher_principal, request_id):
+        row = self.sql.execute(
+            'SELECT * FROM confirmations WHERE principal=? AND request_id=? '
+            'ORDER BY happened DESC, rowid DESC LIMIT 1',
+            (dispatcher_principal, request_id)).fetchone()
+        return dict(row) if row else None

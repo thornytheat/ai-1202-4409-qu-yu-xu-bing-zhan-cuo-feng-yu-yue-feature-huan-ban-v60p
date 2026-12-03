@@ -43,7 +43,9 @@ class Service(ThreadingHTTPServer):
 
     def routes(self):
         base = ['GET /healthz', 'GET /routes', f'POST {ROOT_ROUTE}', f'GET {ROOT_ROUTE}/receipt?request_id=…',
-                f'POST {ROOT_ROUTE}/feedback', 'GET /api/admin/editions']
+                f'POST {ROOT_ROUTE}/feedback', f'POST {ROOT_ROUTE}/confirm', f'GET {ROOT_ROUTE}/confirmation?request_id=…',
+                f'POST {ROOT_ROUTE}/fulfillment', f'GET {ROOT_ROUTE}/experiment/report',
+                'GET /api/admin/editions', 'GET /api/admin/experiment/report']
         return base + [f'POST /api/admin/{name}' for name in self.desk.commands]
 
 
@@ -93,12 +95,29 @@ class JSONHandler(BaseHTTPRequestHandler):
             operation = found.path.removeprefix(operator_prefix)
             if self.command == 'GET' and operation == 'editions':
                 return server.desk.editions()
+            if self.command == 'GET' and operation in ('experiment/report', 'experiments/report', 'experiment', 'experiments'):
+                return server.desk.experiment_report()
             if self.command == 'POST' and operation in server.desk.commands:
                 return server.desk.manage(operation, self.payload())
         if found.path == ROOT_ROUTE and self.command == 'POST':
             return server.desk.search(self.payload(), server.principal(self.headers.get('Authorization')))
         if found.path == ROOT_ROUTE + '/feedback' and self.command == 'POST':
             return server.desk.feedback(server.principal(self.headers.get('Authorization')), self.payload())
+        if found.path in (ROOT_ROUTE + '/confirm', ROOT_ROUTE + '/confirmation') and self.command == 'POST':
+            return server.desk.confirm(server.principal(self.headers.get('Authorization')), self.payload())
+        if found.path in (ROOT_ROUTE + '/fulfillment', ROOT_ROUTE + '/fulfillments') and self.command == 'POST':
+            return server.desk.fulfillment(server.principal(self.headers.get('Authorization')), self.payload())
+        if found.path in (ROOT_ROUTE + '/experiment/report', ROOT_ROUTE + '/experiments/report',
+                          ROOT_ROUTE + '/experiment', ROOT_ROUTE + '/experiments') and self.command == 'GET':
+            server.principal(self.headers.get('Authorization'))
+            return server.desk.experiment_report()
+        if found.path == ROOT_ROUTE + '/confirmation' and self.command == 'GET':
+            actor = server.principal(self.headers.get('Authorization'))
+            parameters = parse_qs(found.query, keep_blank_values=True, max_num_fields=8)
+            ids = parameters.get('request_id', [])
+            if len(ids) != 1:
+                raise Problem('invalid_request_id', 'send one receipt identifier', 400)
+            return server.desk.confirmation_view(actor, ids[0])
         if found.path == ROOT_ROUTE + '/receipt' and self.command == 'GET':
             actor = server.principal(self.headers.get('Authorization'))
             parameters = parse_qs(found.query, keep_blank_values=True, max_num_fields=8)
